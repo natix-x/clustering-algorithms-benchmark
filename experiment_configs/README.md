@@ -17,7 +17,7 @@ This generates one independent SLURM job per combination, each tagged with a uni
 | `experiment_matrix` | ✔ | Experiment configs.                                                                       |
 | `repetitions` | ✔ | Positive integer; number of times to run each combination.                                |
 | `max_concurrent_runs` | – | Caps how many runs of this matrix execute at once. Unset = SLURM schedules everything at once. |
-| `sbatch_config` | – | SLURM/module defaults shared by every run                                                 |
+| `sbatch_config` | ✔ | SLURM/module settings shared by every run (see [Environment](#environment-sbatch_config)). |
 | `evaluation_config` | – | Clustering-quality metric settings.                                                       |
 | `spark_config` / `flink_config` | – | Additional engine properties (e.g., `spark.serializer: ...`).                                                                                          |
 
@@ -78,7 +78,8 @@ datasets:
 
 ## Environment (`sbatch_config`)
 
-SLURM arguments and module setups applied to all generated jobs:
+SLURM arguments and module setups applied to all generated jobs. All keys listed for the chosen
+engine are required — the sbatch template fails to render without them:
 - Shared: `account`, `partition`, `walltime` (e.g., `"00:10:00"`).
 - Spark: `spark_module` (e.g., `spark/3.3.2-hadoop-3.2-java-11`).
 - Flink: `java_module` (e.g., `java/11.0.2` — Flink requires a manual installation on Ares) and `flink_home`.
@@ -91,4 +92,4 @@ SLURM arguments and module setups applied to all generated jobs:
 | `mem` | Both | Total SLURM `--mem` per node (string, e.g., `"48G"`). |
 | `executors_per_node` / `tm_per_node` | Spark / Flink | Executors / TaskManagers packed onto one node. |
 | `worker_mem_gb` / `tm_mem_gb` | Spark / Flink | RAM pool per node for the Worker / TaskManager processes. |
-| `driver_mem_gb` / `jm_mem_gb` | Spark / Flink | Driver budget: a heap for Spark, a process total for Flink. Set `jm_mem_gb ≈ driver_mem_gb + 1`. |
+| `driver_mem_gb` / `jm_mem_gb` | Spark / Flink | Spark: driver heap (client-mode `spark-submit`). Flink: JobManager process total (heap must come out ≥ 1 GB). In Session Mode the JobManager only coordinates — the driver is the `flink run` client, whose memory the harness does not set — so the two keys are not equivalent budgets. |

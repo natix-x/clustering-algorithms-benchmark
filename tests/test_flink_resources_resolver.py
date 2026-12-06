@@ -83,9 +83,9 @@ def test_pool_reaches_the_taskmanager_unsplit():
 
 
 def test_jobmanager_heap_matches_the_spark_driver_heap():
-    # Under Application Mode main() runs INSIDE the JobManager, so the JM is the driver and its
-    # HEAP — not its process total — is what pairs with --driver-memory. `jm_mem_gb: 1` against
-    # `driver_mem_gb: 4` used to mean 448 MB against 4096 MB.
+    # The JM HEAP — not its process total — is what stays paired with --driver-memory. Under
+    # Session Mode the JM only coordinates (the driver is the `flink run` client), so the pairing
+    # is a constant control variable rather than a load-bearing budget.
     f = resources_from_cell(_cell(jm_mem_gb=5))
     s = spark_resources_from_cell(_spark_twin(driver_mem_gb=4))
     assert abs(f.jm_heap_mb - s.driver_gb * 1024) < 512

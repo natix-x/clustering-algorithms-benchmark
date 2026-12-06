@@ -24,7 +24,7 @@
       "properties": {
         "type": {
           "type": "string",
-          "description": "DataSource type, e.g. 'synthetic' | 'parquet' | 'csv'. Resolved by each engine's DataSource registry."
+          "description": "DataSource type, e.g. 'synthetic' | 'parquet'. Resolved by each engine's DataSource registry."
         },
         "params": {
           "type": "object",
@@ -39,7 +39,7 @@
       "properties": {
         "name": {
           "type": "string",
-          "description": "Algorithm name, e.g. 'kmeans' | 'bisectingkmeans' | 'pam' | 'fastpam' | 'fasterpam' | 'clara' | 'alternate' | 'pamae' | 'dbscanpp' | 'dbscanexact' | 'coreset'. Resolved by each engine's algorithm registry."
+          "description": "Algorithm name, e.g. 'kmeans' | 'bisectingkmeans' | 'fastpam' | 'fasterpam' | 'distfastpam' | 'clara' | 'pamae' | 'dbscanpp' | 'dbscanexact' | 'coreset'. Resolved by each engine's algorithm registry."
         },
         "params": {
           "type": "object",

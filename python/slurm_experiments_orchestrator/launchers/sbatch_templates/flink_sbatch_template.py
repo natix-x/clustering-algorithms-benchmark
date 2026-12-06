@@ -1,9 +1,7 @@
 """
 Template for the Flink SLURM job script (standalone SESSION mode: a JobManager daemon on the
 head node, a TaskManager per task, and a `flink run` client that runs main() in its own JVM).
-
-Switched off Application Mode (05.09.2026): isolated `usrlib` pathing caused ClassNotFoundExceptions
-on remote TMs. Session mode relies on BlobServer distribution, resolving this cleanly.
+The client uploads the jar to the JobManager's BlobServer; every TaskManager fetches it from there.
 """
 
 FLINK_SBATCH_TEMPLATE = """#!/bin/bash -l
@@ -56,16 +54,11 @@ configure_cluster() {{
     SLOTS_PER_TM={slots_per_tm}
     TOTAL_TMS=$(( SLURM_NNODES * TMS_PER_NODE ))
     TOTAL_SLOTS=$(( TOTAL_TMS * SLOTS_PER_TM ))
-    
+
     # Must sit on shared Lustre storage to ensure multi-node visibility and avoid
     # filling up minimal node-local /tmp partitions on compute nodes.
-    FLINK_TMP_DIR="{output_dir}/flink_entrypoint/${{SLURM_JOB_ID}}_$RUN_ID"
     export FLINK_LOCAL_DIRS="{output_dir}/flink_local/${{SLURM_JOB_ID}}_$RUN_ID"
     mkdir -p "$FLINK_LOCAL_DIRS"
-}}
-
-setup_entrypoint_classpath() {{
-    export FLINK_LIB_DIR="$FLINK_HOME/lib"
 }}
 
 write_flink_conf() {{
@@ -75,7 +68,8 @@ write_flink_conf() {{
     #    forces parallelism=1 on parquet sources, crippling load times (found 05.09.2026).
     # 3. task.off-heap.size: Set to 4GB. Sources (Parquet/Hadoop) allocate per-split direct 
     #    memory; without this, it consumes the 1GB network budget and OOMs.
-    # 4. execution.attached: Required for detached EAGER client-side executions (count/collect).
+    # 4. execution.attached: The client must stay attached so eager client-side actions
+    #    (count/collect) return their results to the driver.
 
     cat <<EOF >> "$FLINK_CONF_DIR/flink-conf.yaml"
 jobmanager.rpc.address: $JM_HOST
@@ -117,7 +111,7 @@ cleanup() {{
     fi
     "$FLINK_HOME/bin/taskmanager.sh" stop-all 2>/dev/null || true
     "$FLINK_HOME/bin/jobmanager.sh" stop 2>/dev/null || true
-    rm -rf "$FLINK_TMP_DIR" "$FLINK_CONF_DIR" "${{FLINK_LOCAL_DIRS:-}}"
+    rm -rf "$FLINK_CONF_DIR" "${{FLINK_LOCAL_DIRS:-}}"
     exit $EXIT_CODE
 }}
 
@@ -174,7 +168,7 @@ wait_for_taskmanagers() {{
             | python3 -c "import sys,json; print(json.dumps(json.load(sys.stdin), indent=2))" \
             2>/dev/null || echo "(REST unavailable)"
             
-        for _f in "$FLINK_LOG_DIR"/*standalonejob*.log; do
+        for _f in "$FLINK_LOG_DIR"/*standalonesession*.log; do
             [ -f "$_f" ] || continue
             echo "--- $_f ---"; tail -20 "$_f"
         done
@@ -185,7 +179,6 @@ echo "=== RUN: $RUN_ID  (Job=$SLURM_JOB_ID) ==="
 check_config
 setup_dirs
 configure_cluster
-setup_entrypoint_classpath
 write_flink_conf
 trap cleanup EXIT INT TERM
 print_summary

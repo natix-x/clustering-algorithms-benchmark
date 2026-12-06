@@ -57,7 +57,8 @@ class FlinkLauncher(Launcher):
             "num_partitions": str(parallelism),
             "walltime": str(sbatch_config.get("walltime", "")),
             "partition": str(sbatch_config.get("partition", "")),
-            "flink_module": str(sbatch_config.get("flink_module", "")),
+            "java_module": str(sbatch_config.get("java_module", "")),
+            "flink_home": str(sbatch_config.get("flink_home", "")),
         }
 
         # Always overwritten, for every dataset type: FlinkClusteringJob reads

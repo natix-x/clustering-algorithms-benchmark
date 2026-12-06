@@ -16,10 +16,6 @@ analysis = [
     "seaborn>=0.13",
 ]
 
-# Dataset preprocessing jobs (python/data_preprocessing/). On Ares, pyspark comes from the
-# Spark module, not pip — this extra is for running/linting the jobs and helper scripts
-# locally. numpy: BIGANN binary parsing; pyarrow: parquet footer/schema inspection;
-# geopandas + pandas: taxi-zone centroid lookup (build_zone_centroids.py).
 preprocessing = [
     "pyspark>=3.3,<3.4",
     "numpy>=1.24",

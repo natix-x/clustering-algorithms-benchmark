@@ -20,8 +20,8 @@ It also contains the data preprocessing scripts. The actual algorithm implementa
 - [`flink-clustering-algorithms`](https://github.com/natix-x/flink-clustering-algorithms) — Java / Flink
 
 A language-neutral JSON contract couples the harness with each engine jar: the harness
-produces `run_config`, each engine consumes it and produces a result. The format, the
-CORE vs ENGINE fields, and how conformance is validated are documented in
+produces `run_config`, each engine consumes it and produces a result. The format and
+how conformance is validated are documented in
 [`contract/README.md`](contract/README.md).
 
 > Note: Some documentation and diagrams are in Polish, as the master thesis they accompany is written in Polish.
@@ -247,17 +247,6 @@ the TaskManagers, and a separate `flink run` client runs `main()` (the benchmark
 Spark's client-mode `spark-submit`. The client is therefore the driver, which is what
 `RunResult.driver*` samples; the JobManager only coordinates and does no algorithm work.
 
-Switched from Application Mode back to Session Mode on 5.09.2026: under Application
-Mode the jar reached remote TaskManagers as a *path* into a per-run `usrlib/` symlink
-tree, and each TaskManager had to resolve that path itself — the root cause behind two
-separate multi-node failure symptoms (`ClassNotFoundException` on
-`org.apache.flink.iteration.*`/`DenseVector`, and a `ClassCastException` from an
-unresolvable `SerializedLambda`). Session Mode's `flink run` client instead uploads the
-jar to the JobManager's BlobServer, and every TaskManager fetches the identical blob
-— no TaskManager ever resolves a path to the jar, so the classpath-symlink machinery is
-gone (`setup_entrypoint_classpath` is now a no-op beyond pinning the shared
-`$FLINK_HOME/lib`, kept as a named step for a future mode that might need it again).
-
 ```mermaid
 ---
 config:
@@ -381,11 +370,11 @@ python/
       base_launcher.py            # Launcher ABC (Strategy)
       __init__.py                 # get_launcher/available dict factory
       spark_launcher.py + spark_resources_resolver.py   # Spark sizing + config/sbatch
-      flink_launcher.py           # Flink launcher
+      flink_launcher.py + flink_resources_resolver.py   # Flink sizing + config/sbatch
       sbatch_templates/           # spark_sbatch_template.py, flink_sbatch_template.py
   data_preprocessing/             # dataset preparation (one Spark job per dataset + common/ helpers)
   utils/                          # shared helpers (logger)
-tests/                            # pytest suite (validator, generator, launchers, contract)
+tests/                            # pytest suite (validator, generator, job writer, launchers, resource resolvers, contract)
 media/                            # cluster topology diagrams used in this README
 ```
 
@@ -394,6 +383,7 @@ media/                            # cluster topology diagrams used in this READM
 - Python 3.9+
 - pyyaml, jsonschema (runtime)
 - pytest (dev group, for testing)
+- optional `analysis` extra (`pandas`, `numpy`, `matplotlib`, `seaborn`) for the result-analysis scripts
 - optional `preprocessing` extra (`pyspark`, `numpy`, `pyarrow`, `pandas`, `geopandas`) for running or linting the dataset preprocessing jobs locally; on Ares `pyspark` comes from the Spark module
 
 ## Usage
@@ -417,7 +407,8 @@ uv run pytest
 ```
 
 `uv sync` installs the runtime deps (`pyyaml`, `jsonschema`) plus the `dev` group
-(`pytest`). Add `--extra preprocessing` for the dataset preprocessing dependencies.
+(`pytest`). Add `--extra preprocessing` for the dataset preprocessing dependencies and
+`--extra analysis` for the result-analysis ones.
 
 3. Generate / submit jobs. On the cluster use the thin wrapper (`slurm_run.sh` just
 sets `PYTHONPATH` and forwards args to the Python entrypoint):
